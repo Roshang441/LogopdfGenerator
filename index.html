@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Merger Web</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f7fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .container {
+      background: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    h1 {
+      color: #006699;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      border: none;
+      background: #006699;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background: #004d73;
+    }
+
+    #status {
+      margin-top: 20px;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PDF Merger</h1>
+    <p>Upload your Base PDF to merge with the company header and footer automatically.</p>
+
+    <input type="file" id="basePdf" accept="application/pdf" />
+    <button id="mergeBtn">Merge PDFs</button>
+
+    <p id="status"></p>
+  </div>
+
+  <script>
+    const mergeBtn = document.getElementById('mergeBtn');
+    const basePdfInput = document.getElementById('basePdf');
+    const statusText = document.getElementById('status');
+
+    mergeBtn.addEventListener('click', async () => {
+      const baseFile = basePdfInput.files[0];
+      if (!baseFile) {
+        alert('Please select a base PDF.');
+        return;
+      }
+
+      statusText.textContent = 'Merging, please wait...';
+
+      try {
+        const baseBytes = await baseFile.arrayBuffer();
+        const logoBytes = await fetch('logo.pdf').then(r => r.arrayBuffer());
+
+        const { PDFDocument } = PDFLib;
+        const basePdf = await PDFDocument.load(baseBytes);
+        const logoPdf = await PDFDocument.load(logoBytes);
+
+        const totalPages = basePdf.getPageCount();
+
+        for (let i = 0; i < totalPages; i++) {
+          const page = basePdf.getPage(i);
+          const { width, height } = page.getSize();
+
+          const overlay = await basePdf.embedPage(logoPdf.getPage(0));
+          page.drawPage(overlay, {
+            x: 0,
+            y: 0,
+            width,
+            height,
+          });
+        }
+
+        const mergedBytes = await basePdf.save();
+        downloadFile(mergedBytes, 'MergedOutput.pdf');
+
+        statusText.textContent = '✅ Merge complete! File downloaded.';
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = '❌ Error: ' + err.message;
+      }
+    });
+
+    function downloadFile(bytes, filename) {
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+  </script>
+</body>
+</html>
